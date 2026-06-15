@@ -5,9 +5,9 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 
 const items = [
-  { href: '/', label: 'ホーム' },
-  { href: '/records', label: '記録' },
-  { href: '/settings', label: '設定' },
+  { href: '/', label: 'ホーム', icon: '⌂' },
+  { href: '/records', label: '記録', icon: '▤' },
+  { href: '/settings', label: '設定', icon: '◌' },
 ];
 
 export const BottomNav = () => {
@@ -24,11 +24,12 @@ export const BottomNav = () => {
             key={item.href}
             href={item.href}
             className={cn(
-              'flex-1 rounded-2xl px-3 py-3 text-center text-sm font-medium transition',
+              'flex flex-1 flex-col items-center justify-center rounded-[22px] px-3 py-2.5 text-center transition',
               isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-500 hover:bg-slate-50',
             )}
           >
-            {item.label}
+            <span className="text-base leading-none">{item.icon}</span>
+            <span className="mt-1 text-xs font-semibold">{item.label}</span>
           </Link>
         );
       })}

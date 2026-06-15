@@ -19,20 +19,20 @@ export const AppShell = ({
   withoutNav = false,
 }: AppShellProps) => (
   <div className="mx-auto flex min-h-screen w-full max-w-md flex-col bg-soft">
-    <header className="px-5 pb-4 pt-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium text-brand-700">安心守り</p>
-          <h1 className="mt-2 text-[28px] font-semibold tracking-tight text-slate-900">
-            {title}
-          </h1>
-          {subtitle ? <p className="mt-2 text-sm leading-6 text-slate-500">{subtitle}</p> : null}
+    <header className="px-5 pb-5 pt-5">
+      <div className="rounded-[32px] bg-white/80 px-5 py-5 shadow-soft backdrop-blur">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-sm font-semibold tracking-wide text-brand-700">安心守り</p>
+            <h1 className="mt-2 text-[30px] font-semibold tracking-tight text-slate-950">{title}</h1>
+            {subtitle ? <p className="mt-2 max-w-[240px] text-sm leading-6 text-slate-500">{subtitle}</p> : null}
+          </div>
+          {headerAction}
         </div>
-        {headerAction}
       </div>
     </header>
 
-    <main className={cn('flex-1 px-5 pb-6', className)}>{children}</main>
+    <main className={cn('flex-1 px-5 pb-7', className)}>{children}</main>
     {withoutNav ? null : <BottomNav />}
   </div>
 );
