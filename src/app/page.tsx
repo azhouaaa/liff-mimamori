@@ -23,7 +23,7 @@ const HomePage = () => {
       headerAction={
         profile.loggedIn ? (
           <button
-            className="rounded-full bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-soft"
+            className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-soft"
             onClick={() => void logout()}
           >
             ログアウト
@@ -97,7 +97,7 @@ const HomePage = () => {
               </div>
               <Link
                 href="/family/add"
-                className="rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white"
+                className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white"
               >
                 家族を追加
               </Link>
@@ -116,7 +116,10 @@ const HomePage = () => {
                 <h2 className="text-lg font-semibold text-slate-900">今日の動き</h2>
                 <p className="mt-1 text-sm text-slate-500">返信があった家族と、これから通知する対象をまとめています。</p>
               </div>
-              <Link href="/records" className="text-sm font-semibold text-brand-700">
+              <Link
+                href="/records"
+                className="inline-flex shrink-0 items-center whitespace-nowrap text-sm font-semibold text-brand-700"
+              >
                 すべて見る
               </Link>
             </div>
