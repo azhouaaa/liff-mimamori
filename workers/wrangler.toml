@@ -1,0 +1,10 @@
+name = "mimamori-api"
+main = "src/index.ts"
+compatibility_date = "2026-06-10"
+
+[observability]
+enabled = true
+
+[vars]
+APP_ENV = "development"
+JMA_BASE_URL = "https://www.jma.go.jp"

@@ -6,6 +6,7 @@ import {
   getSessionCookieOptions,
   SESSION_COOKIE_KEY,
 } from '@/lib/server/session';
+import { hasSupabaseServerAccess, upsertUserProfile } from '@/lib/server/supabase';
 import type { SessionProfile } from '@/types/domain';
 
 export const runtime = 'nodejs';
@@ -53,11 +54,14 @@ export const POST = async (request: Request) => {
   try {
     const body = (await request.json()) as LoginRequestBody;
     const profile = await buildSessionProfile(body);
+    const persistedUser = await upsertUserProfile(profile);
 
     const response = NextResponse.json({
       data: {
         loginMode:
           process.env.LINE_LOGIN_CHANNEL_ID && body.idToken ? 'verified_with_line' : 'development_fallback',
+        persistenceMode: hasSupabaseServerAccess() ? 'supabase' : 'session_only',
+        persistedUserId: persistedUser?.id ?? null,
         user: profile,
       },
       error: null,

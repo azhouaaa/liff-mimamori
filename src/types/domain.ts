@@ -1,4 +1,5 @@
 export type SafetyStatus = 'safe' | 'pending' | 'help';
+export type CheckInProgressStatus = 'completed' | 'help' | 'overdue' | 'reminded' | 'sent';
 
 export interface FamilyMember {
   id: string;
@@ -21,6 +22,7 @@ export interface SafetyRecord {
   repliedAt: string | null;
   status: SafetyStatus;
   channel: 'daily' | 'manual' | 'disaster';
+  progressStatus?: CheckInProgressStatus;
 }
 
 export interface InvitePlan {

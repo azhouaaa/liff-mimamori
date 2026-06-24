@@ -1,9 +1,12 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { CheckInActions } from '@/components/family/check-in-actions';
 import { StatusChip } from '@/components/home/status-chip';
 import { AppShell } from '@/components/layout/app-shell';
 import { Button } from '@/components/ui/button';
 import { getFamilyMemberById, getRecordsByMemberId } from '@/lib/mock/data';
+import { readSessionFromCookieStore } from '@/lib/server/session';
+import { listFamilyMembersByLineUserId, listSafetyRecordsByLineUserId } from '@/lib/server/supabase';
 import { formatDateTime, formatTimeOnly } from '@/lib/utils';
 
 interface FamilyDetailPageProps {
@@ -14,13 +17,25 @@ interface FamilyDetailPageProps {
 
 const FamilyDetailPage = async ({ params }: FamilyDetailPageProps) => {
   const { id } = await params;
-  const member = getFamilyMemberById(id);
+  const session = await readSessionFromCookieStore();
+  const databaseMembers = session ? await listFamilyMembersByLineUserId(session.lineUserId) : null;
+  const member = databaseMembers?.find((item) => item.id === id) ?? getFamilyMemberById(id);
 
   if (!member) {
     notFound();
   }
 
-  const records = getRecordsByMemberId(id);
+  const databaseRecords = session ? await listSafetyRecordsByLineUserId(session.lineUserId) : null;
+  const records = databaseRecords?.filter((record) => record.memberId === id) ?? getRecordsByMemberId(id);
+  const pendingRecord = records.find((record) => !record.repliedAt && record.status === 'pending') ?? null;
+  const pendingRecordId = pendingRecord?.id ?? null;
+  const pendingProgressStatus =
+    pendingRecord?.progressStatus === 'reminded' ||
+    pendingRecord?.progressStatus === 'overdue' ||
+    pendingRecord?.progressStatus === 'sent'
+      ? pendingRecord.progressStatus
+      : null;
+  const canUseRealActions = Boolean(databaseMembers?.some((item) => item.id === id));
 
   return (
     <AppShell
@@ -82,7 +97,11 @@ const FamilyDetailPage = async ({ params }: FamilyDetailPageProps) => {
                 <p className="mt-2 text-sm leading-6 text-slate-600">
                   {record.repliedAt
                     ? `返信時刻は ${formatDateTime(record.repliedAt)} です。`
-                    : '現在は未返信です。30 分後に再通知、その後は確認者へ連絡します。'}
+                    : record.progressStatus === 'overdue'
+                      ? '現在は未返信超過です。確認者が直接フォローする段階です。'
+                      : record.progressStatus === 'reminded'
+                        ? '未返信のため再通知済みです。引き続き返信を待っています。'
+                        : '現在は未返信です。30 分後に再通知、その後は確認者へ連絡します。'}
                 </p>
               </div>
             ))}
@@ -92,7 +111,12 @@ const FamilyDetailPage = async ({ params }: FamilyDetailPageProps) => {
         <section className="rounded-[32px] bg-white p-5 shadow-card">
           <h2 className="text-lg font-semibold text-slate-900">MVP 操作</h2>
           <div className="mt-4 grid gap-3">
-            <Button fullWidth>今すぐ安否確認を送る</Button>
+            <CheckInActions
+              canUseRealActions={canUseRealActions}
+              followRelationshipId={member.id}
+              pendingCheckInId={pendingRecordId}
+              pendingProgressStatus={pendingProgressStatus}
+            />
             <Button fullWidth variant="secondary">
               招待リンクを再送する
             </Button>

@@ -1,10 +1,29 @@
-import { RecordList } from '@/components/records/record-list';
 import { AppShell } from '@/components/layout/app-shell';
+import { RecordList } from '@/components/records/record-list';
 import { safetyRecords } from '@/lib/mock/data';
+import { readSessionFromCookieStore } from '@/lib/server/session';
+import { listSafetyRecordsByLineUserId } from '@/lib/server/supabase';
+import type { SafetyRecord } from '@/types/domain';
 
-const RecordsPage = () => {
-  const repliedCount = safetyRecords.filter((record) => record.repliedAt).length;
-  const pendingCount = safetyRecords.length - repliedCount;
+const loadSafetyRecords = async (): Promise<SafetyRecord[]> => {
+  const session = await readSessionFromCookieStore();
+  if (!session) {
+    return safetyRecords;
+  }
+
+  const records = await listSafetyRecordsByLineUserId(session.lineUserId);
+
+  if (!records || records.length === 0) {
+    return safetyRecords;
+  }
+
+  return records;
+};
+
+const RecordsPage = async () => {
+  const records = await loadSafetyRecords();
+  const repliedCount = records.filter((record) => record.repliedAt).length;
+  const pendingCount = records.length - repliedCount;
 
   return (
     <AppShell
@@ -28,7 +47,7 @@ const RecordsPage = () => {
             定期送信を中心に、誰がいつ返信したかを日付ごとに簡潔に確認できます。
           </p>
         </section>
-        <RecordList records={safetyRecords} />
+        <RecordList records={records} />
       </div>
     </AppShell>
   );

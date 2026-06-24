@@ -799,12 +799,18 @@ JMA_BASE_URL=
 
 当前尚未正式落地：
 
-- Cloudflare Workers API
-- Supabase 数据模型
+- Cloudflare Workers 正式业务实现
+- Supabase 正式数据接入
 - 正式登录会话闭环
 - 定时发送任务
 - 未回复提醒任务
 - 灾害联动生产能力
+
+当前已新增但仍处于骨架阶段：
+
+- `workers/` 目录与基础 API 路由
+- `workers/.dev.vars.example` 环境变量模板
+- `supabase/migrations/20260610_init.sql` 初始表结构草案
 
 ## 12. 官方参考
 

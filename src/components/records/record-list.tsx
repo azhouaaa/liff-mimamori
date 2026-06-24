@@ -26,6 +26,18 @@ const formatSectionLabel = (dateKey: string, orderedDateKeys: string[]) => {
   }).format(date);
 };
 
+const getPendingLabel = (record: SafetyRecord): string => {
+  if (record.progressStatus === 'overdue') {
+    return '未返信超過';
+  }
+
+  if (record.progressStatus === 'reminded') {
+    return '再通知済み';
+  }
+
+  return '返信待ち';
+};
+
 export const RecordList = ({ records }: { records: SafetyRecord[] }) => {
   const orderedDateKeys = Array.from(new Set(records.map((record) => getDateKey(record.sentAt))));
 
@@ -60,7 +72,7 @@ export const RecordList = ({ records }: { records: SafetyRecord[] }) => {
                     <div className="flex items-center justify-between">
                       <span>返信時刻</span>
                       <span className="font-medium text-slate-900">
-                        {record.repliedAt ? formatDateTime(record.repliedAt) : 'まだ返信がありません'}
+                        {record.repliedAt ? formatDateTime(record.repliedAt) : getPendingLabel(record)}
                       </span>
                     </div>
                   </div>
