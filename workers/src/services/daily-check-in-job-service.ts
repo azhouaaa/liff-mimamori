@@ -21,6 +21,8 @@ interface CheckInJobRow {
 }
 
 const DAILY_JOB_WINDOW_MINUTES = 10;
+const FORCED_DAILY_JOB_SOURCE = 'daily_force';
+const STANDARD_DAILY_JOB_SOURCE = 'daily';
 
 const getTodayDateKey = (): string => {
   const now = new Date();
@@ -61,14 +63,16 @@ export const runDailyCheckInJob = async (
   }
 
   const todayDateKey = getTodayDateKey();
-  const existingJobs = await fetchFromSupabase<CheckInJobRow[]>(
-    env,
-    `check_in_jobs?scheduled_at=gte.${todayDateKey}T00:00:00&scheduled_at=lt.${todayDateKey}T23:59:59.999&source=eq.daily&select=id,follow_relationship_id,scheduled_at,source`,
-  );
+  const force = options?.force === true;
+  const existingJobs = force
+    ? []
+    : await fetchFromSupabase<CheckInJobRow[]>(
+        env,
+        `check_in_jobs?scheduled_at=gte.${todayDateKey}T00:00:00&scheduled_at=lt.${todayDateKey}T23:59:59.999&source=eq.${STANDARD_DAILY_JOB_SOURCE}&select=id,follow_relationship_id,scheduled_at,source`,
+      );
 
   const existingRelationshipIds = new Set(existingJobs.map((job) => job.follow_relationship_id));
   const now = new Date();
-  const force = options?.force === true;
 
   let eligibleCount = 0;
   let createdCount = 0;
@@ -92,8 +96,8 @@ export const runDailyCheckInJob = async (
       {
         body: JSON.stringify({
           follow_relationship_id: relationship.id,
-          scheduled_at: scheduledToday.toISOString(),
-          source: 'daily',
+          scheduled_at: force ? now.toISOString() : scheduledToday.toISOString(),
+          source: force ? FORCED_DAILY_JOB_SOURCE : STANDARD_DAILY_JOB_SOURCE,
           status: 'sent',
         }),
         headers: {
@@ -109,7 +113,9 @@ export const runDailyCheckInJob = async (
         checkInJobId: createdJob.id,
         env,
         payload: buildDeliveryPayload({
+          checkInJobId: createdJob.id,
           deliveryType: 'daily_check_in',
+          env,
           recipientLineUserId: relationship.target_user.line_user_id,
           subjectName: relationship.target_user.display_name,
         }),

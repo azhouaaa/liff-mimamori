@@ -221,6 +221,9 @@ const SettingsPage = () => {
           <p className="mt-2 text-sm leading-6 text-slate-500">
             現在は設定画面から Next の安全な代理 API 経由で、Workers internal-jobs を直接実行できます。
           </p>
+          <p className="mt-2 text-xs leading-5 text-slate-400">
+            当日 check-in 作成は開発用強制実行として動作し、現在時刻や同日重複を気にせず繰り返し送信テストできます。
+          </p>
           <div className="mt-5">
             <Button fullWidth variant="secondary" onClick={() => runCheckInScan()} disabled={isPending || !profile.loggedIn}>
               {isPending ? '実行中...' : 'Workers で未返信スキャンを実行'}

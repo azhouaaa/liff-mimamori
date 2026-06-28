@@ -146,7 +146,9 @@ export const runReminderJobScan = async (env: Env) => {
             checkInJobId: job.id,
             env,
             payload: buildDeliveryPayload({
+              checkInJobId: job.id,
               deliveryType: 'reminder',
+              env,
               recipientLineUserId,
               subjectName,
             }),
@@ -180,7 +182,9 @@ export const runReminderJobScan = async (env: Env) => {
             checkInJobId: job.id,
             env,
             payload: buildDeliveryPayload({
+              checkInJobId: job.id,
               deliveryType: 'overdue_alert',
+              env,
               recipientLineUserId,
               subjectName,
             }),

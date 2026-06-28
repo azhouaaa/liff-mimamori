@@ -2,7 +2,13 @@ export type DeliveryType = 'daily_check_in' | 'overdue_alert' | 'reminder';
 
 export type ProviderMode = 'line' | 'mock' | 'simulate_failure';
 
+export interface DeliveryAction {
+  label: string;
+  uri: string;
+}
+
 export interface DeliveryPayload {
+  actions?: DeliveryAction[];
   body: string;
   deliveryType: DeliveryType;
   recipientLineUserId: string;

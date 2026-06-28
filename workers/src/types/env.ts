@@ -8,6 +8,7 @@ export interface Env {
   LINE_LOGIN_CHANNEL_ID?: string;
   LINE_MESSAGE_PROVIDER_MODE?: string;
   LINE_MESSAGING_ACCESS_TOKEN?: string;
+  MINI_APP_BASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   SUPABASE_URL?: string;

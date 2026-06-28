@@ -13,17 +13,76 @@ interface MessageDeliveryRow {
   recipient_line_user_id?: string | null;
 }
 
+const getMiniAppBaseUrl = (env: Env): string | null => {
+  const value = env.MINI_APP_BASE_URL?.trim();
+  return value && value.length > 0 ? value.replace(/\/$/, '') : null;
+};
+
+const buildMiniAppUrl = ({
+  checkInJobId,
+  env,
+  responseStatus,
+  routePath = '/respond',
+}: {
+  checkInJobId: string;
+  env: Env;
+  responseStatus?: 'help' | 'safe';
+  routePath?: string;
+}): string | null => {
+  const baseUrl = getMiniAppBaseUrl(env);
+  if (!baseUrl) {
+    return null;
+  }
+
+  const url = new URL(`${baseUrl}${routePath}`);
+  url.searchParams.set('checkInId', checkInJobId);
+
+  if (responseStatus) {
+    url.searchParams.set('responseStatus', responseStatus);
+  }
+
+  return url.toString();
+};
+
 export const buildDeliveryPayload = ({
+  checkInJobId,
   deliveryType,
+  env,
   recipientLineUserId,
   subjectName,
 }: {
+  checkInJobId: string;
   deliveryType: DeliveryType;
+  env: Env;
   recipientLineUserId: string;
   subjectName: string;
 }): DeliveryPayload => {
   if (deliveryType === 'daily_check_in') {
+    const safeUrl = buildMiniAppUrl({
+      checkInJobId,
+      env,
+      responseStatus: 'safe',
+    });
+    const helpUrl = buildMiniAppUrl({
+      checkInJobId,
+      env,
+      responseStatus: 'help',
+    });
+
     return {
+      actions:
+        safeUrl && helpUrl
+          ? [
+              {
+                label: '無事です',
+                uri: safeUrl,
+              },
+              {
+                label: '助けが必要です',
+                uri: helpUrl,
+              },
+            ]
+          : undefined,
       body: `${subjectName}さん、今日の安否確認です。LINE ミニアプリで「無事です」または「助けが必要です」を選択してください。`,
       deliveryType,
       recipientLineUserId,
@@ -32,7 +91,20 @@ export const buildDeliveryPayload = ({
   }
 
   if (deliveryType === 'reminder') {
+    const openUrl = buildMiniAppUrl({
+      checkInJobId,
+      env,
+    });
+
     return {
+      actions: openUrl
+        ? [
+            {
+              label: '安否確認を開く',
+              uri: openUrl,
+            },
+          ]
+        : undefined,
       body: `${subjectName}さん、まだ返信が確認できていません。お手すきの際に安否確認へ返信してください。`,
       deliveryType,
       recipientLineUserId,
@@ -40,7 +112,21 @@ export const buildDeliveryPayload = ({
     };
   }
 
+  const recordsUrl = buildMiniAppUrl({
+    checkInJobId,
+    env,
+    routePath: '/records',
+  });
+
   return {
+    actions: recordsUrl
+      ? [
+          {
+            label: '見守り状況を確認',
+            uri: recordsUrl,
+          },
+        ]
+      : undefined,
     body: `${subjectName}さんへの返信が一定時間確認できません。確認者による追加フォローが必要です。`,
     deliveryType,
     recipientLineUserId,
