@@ -192,7 +192,9 @@ export const useLiffSession = () => {
     const liffModule = await import('@line/liff');
     const liff = (liffModule.default ?? liffModule) as Liff;
     if (!liff.isLoggedIn()) {
-      liff.login();
+      liff.login({
+        redirectUri: typeof window !== 'undefined' ? window.location.href : undefined,
+      });
     }
   }, []);
 
