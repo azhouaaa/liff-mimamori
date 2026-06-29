@@ -5,6 +5,7 @@ interface SupabaseUserRow {
   id: string;
   line_user_id: string;
   display_name: string;
+  notify_on_safe_response?: boolean;
   picture_url: string | null;
   prefecture: string | null;
   city: string | null;
@@ -187,6 +188,7 @@ export interface AcceptInvitationResult {
 }
 
 export interface CheckInActionResult {
+  alreadyResponded?: boolean;
   jobId: string;
   status: 'completed' | 'help' | 'overdue' | 'reminded' | 'sent';
 }
@@ -202,6 +204,30 @@ export interface DeliverySummary {
   overdueAlertCount: number;
   reminderCount: number;
   totalCount: number;
+}
+
+export interface NotificationPreferences {
+  notifyOnSafeResponse: boolean;
+}
+
+export interface CheckInNotificationContext {
+  checkInJobId: string;
+  followerLineUserId: string | null;
+  followerName: string;
+  notifyOnSafeResponse: boolean;
+  targetLineUserId: string | null;
+  targetName: string;
+}
+
+export interface MessageDeliveryRecordInput {
+  checkInJobId: string | null;
+  deliveredAt?: string;
+  deliveryStatus: 'failed' | 'pending' | 'sent';
+  deliveryType: string;
+  errorMessage?: string | null;
+  provider?: string | null;
+  providerMessageId?: string | null;
+  recipientLineUserId?: string | null;
 }
 
 export class InvitationOperationError extends Error {
@@ -259,7 +285,7 @@ export const upsertUserProfile = async (profile: SessionProfile): Promise<Supaba
   }
 
   const rows = await fetchFromSupabase<SupabaseUserRow[]>(
-    'users?on_conflict=line_user_id&select=id,line_user_id,display_name,picture_url,prefecture,city',
+    'users?on_conflict=line_user_id&select=id,line_user_id,display_name,picture_url,prefecture,city,notify_on_safe_response',
     {
       body: JSON.stringify({
         display_name: profile.displayName,
@@ -282,10 +308,69 @@ export const getUserByLineUserId = async (lineUserId: string): Promise<SupabaseU
   }
 
   const rows = await fetchFromSupabase<SupabaseUserRow[]>(
-    `users?line_user_id=eq.${encodeURIComponent(lineUserId)}&select=id,line_user_id,display_name,picture_url,prefecture,city&limit=1`,
+    `users?line_user_id=eq.${encodeURIComponent(lineUserId)}&select=id,line_user_id,display_name,picture_url,prefecture,city,notify_on_safe_response&limit=1`,
   );
 
   return rows[0] ?? null;
+};
+
+const getUserById = async (userId: string): Promise<SupabaseUserRow | null> => {
+  const rows = await fetchFromSupabase<SupabaseUserRow[]>(
+    `users?id=eq.${encodeURIComponent(userId)}&select=id,line_user_id,display_name,picture_url,prefecture,city,notify_on_safe_response&limit=1`,
+  );
+
+  return rows[0] ?? null;
+};
+
+export const getNotificationPreferencesByLineUserId = async (
+  lineUserId: string,
+): Promise<NotificationPreferences | null> => {
+  if (!hasSupabaseServerAccess()) {
+    return null;
+  }
+
+  const user = await getUserByLineUserId(lineUserId);
+  if (!user) {
+    return null;
+  }
+
+  return {
+    notifyOnSafeResponse: user.notify_on_safe_response === true,
+  };
+};
+
+export const updateNotificationPreferencesByLineUserId = async ({
+  lineUserId,
+  notifyOnSafeResponse,
+}: {
+  lineUserId: string;
+  notifyOnSafeResponse: boolean;
+}): Promise<NotificationPreferences> => {
+  if (!hasSupabaseServerAccess()) {
+    throw new Error('Supabase server env is not configured.');
+  }
+
+  const user = await getUserByLineUserId(lineUserId);
+  if (!user) {
+    throw new Error('User was not found.');
+  }
+
+  const rows = await fetchFromSupabase<SupabaseUserRow[]>(
+    `users?id=eq.${encodeURIComponent(user.id)}&select=id,line_user_id,display_name,picture_url,prefecture,city,notify_on_safe_response`,
+    {
+      body: JSON.stringify({
+        notify_on_safe_response: notifyOnSafeResponse,
+      }),
+      headers: {
+        Prefer: 'return=representation',
+      },
+      method: 'PATCH',
+    },
+  );
+
+  return {
+    notifyOnSafeResponse: rows[0]?.notify_on_safe_response === true,
+  };
 };
 
 export const createInvitationByLineUserId = async ({
@@ -548,6 +633,16 @@ const getCheckInJobById = async (
   return rows[0] ?? null;
 };
 
+const getLatestCheckInResponseByJobId = async (
+  checkInJobId: string,
+): Promise<Pick<SupabaseCheckInResponseRow, 'response_status'> | null> => {
+  const rows = await fetchFromSupabase<Array<Pick<SupabaseCheckInResponseRow, 'response_status'>>>(
+    `check_in_responses?check_in_job_id=eq.${checkInJobId}&select=response_status&order=responded_at.desc&limit=1`,
+  );
+
+  return rows[0] ?? null;
+};
+
 const updateCheckInJobStatus = async ({
   jobId,
   sentAt,
@@ -686,9 +781,11 @@ export const submitCheckInResponse = async ({
   checkInJobId,
   lineUserId,
   responseStatus,
+  responseChannel = 'mini_app_manual',
 }: {
   checkInJobId: string;
   lineUserId: string;
+  responseChannel?: string;
   responseStatus: 'help' | 'safe';
 }): Promise<CheckInActionResult> => {
   if (!hasSupabaseServerAccess()) {
@@ -714,13 +811,22 @@ export const submitCheckInResponse = async ({
     throw new CheckInOperationError('FORBIDDEN', 'You cannot reply to this check-in.');
   }
 
+  const existingResponse = await getLatestCheckInResponseByJobId(checkInJobId);
+  if (existingResponse) {
+    return {
+      alreadyResponded: true,
+      jobId: checkInJobId,
+      status: existingResponse.response_status === 'help' ? 'help' : 'completed',
+    };
+  }
+
   const respondedAt = new Date().toISOString();
 
   await fetchFromSupabase<SupabaseCheckInResponseRow[]>('check_in_responses?select=check_in_job_id,response_status,responded_at,response_channel', {
     body: JSON.stringify({
       check_in_job_id: checkInJobId,
       responded_at: respondedAt,
-      response_channel: 'mini_app_manual',
+      response_channel: responseChannel,
       response_status: responseStatus,
     }),
     headers: {
@@ -735,9 +841,77 @@ export const submitCheckInResponse = async ({
   });
 
   return {
+    alreadyResponded: false,
     jobId: checkInJobId,
     status: responseStatus === 'help' ? 'help' : 'completed',
   };
+};
+
+export const getCheckInNotificationContext = async (
+  checkInJobId: string,
+): Promise<CheckInNotificationContext | null> => {
+  if (!hasSupabaseServerAccess()) {
+    return null;
+  }
+
+  const job = await getCheckInJobById(checkInJobId);
+  if (!job) {
+    return null;
+  }
+
+  const relationship = await getFollowRelationshipById(job.follow_relationship_id);
+  if (!relationship?.follower_user_id) {
+    return null;
+  }
+
+  const [follower, target] = await Promise.all([
+    getUserById(relationship.follower_user_id),
+    relationship.target_user?.id ? getUserById(relationship.target_user.id) : Promise.resolve(null),
+  ]);
+
+  return {
+    checkInJobId,
+    followerLineUserId: follower?.line_user_id ?? null,
+    followerName: follower?.display_name ?? '確認者',
+    notifyOnSafeResponse: follower?.notify_on_safe_response === true,
+    targetLineUserId: target?.line_user_id ?? null,
+    targetName: target?.display_name ?? relationship.target_user?.display_name ?? 'ご家族',
+  };
+};
+
+export const recordMessageDeliveryResult = async ({
+  checkInJobId,
+  deliveredAt,
+  deliveryStatus,
+  deliveryType,
+  errorMessage,
+  provider,
+  providerMessageId,
+  recipientLineUserId,
+}: MessageDeliveryRecordInput): Promise<void> => {
+  if (!hasSupabaseServerAccess()) {
+    throw new Error('Supabase server env is not configured.');
+  }
+
+  await fetchFromSupabase<SupabaseMessageDeliveryRow[]>(
+    'message_deliveries?select=id,check_in_job_id,delivery_type',
+    {
+      body: JSON.stringify({
+        check_in_job_id: checkInJobId,
+        delivered_at: deliveredAt ?? new Date().toISOString(),
+        delivery_status: deliveryStatus,
+        delivery_type: deliveryType,
+        error_message: errorMessage ?? null,
+        provider: provider ?? null,
+        provider_message_id: providerMessageId ?? null,
+        recipient_line_user_id: recipientLineUserId ?? null,
+      }),
+      headers: {
+        Prefer: 'return=representation',
+      },
+      method: 'POST',
+    },
+  );
 };
 
 export const advanceCheckInReminderStatus = async ({

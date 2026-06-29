@@ -44,6 +44,20 @@ const buildMiniAppUrl = ({
   return url.toString();
 };
 
+const buildCheckInResponsePostback = ({
+  checkInJobId,
+  responseStatus,
+}: {
+  checkInJobId: string;
+  responseStatus: 'help' | 'safe';
+}) => {
+  const params = new URLSearchParams();
+  params.set('action', 'checkin_response');
+  params.set('checkInId', checkInJobId);
+  params.set('responseStatus', responseStatus);
+  return params.toString();
+};
+
 export const buildDeliveryPayload = ({
   checkInJobId,
   deliveryType,
@@ -58,32 +72,28 @@ export const buildDeliveryPayload = ({
   subjectName: string;
 }): DeliveryPayload => {
   if (deliveryType === 'daily_check_in') {
-    const safeUrl = buildMiniAppUrl({
-      checkInJobId,
-      env,
-      responseStatus: 'safe',
-    });
-    const helpUrl = buildMiniAppUrl({
-      checkInJobId,
-      env,
-      responseStatus: 'help',
-    });
-
     return {
-      actions:
-        safeUrl && helpUrl
-          ? [
-              {
-                label: '無事です',
-                uri: safeUrl,
-              },
-              {
-                label: '助けが必要です',
-                uri: helpUrl,
-              },
-            ]
-          : undefined,
-      body: `${subjectName}さん、今日の安否確認です。LINE ミニアプリで「無事です」または「助けが必要です」を選択してください。`,
+      actions: [
+        {
+          data: buildCheckInResponsePostback({
+            checkInJobId,
+            responseStatus: 'safe',
+          }),
+          displayText: '無事です',
+          label: '無事です',
+          type: 'postback',
+        },
+        {
+          data: buildCheckInResponsePostback({
+            checkInJobId,
+            responseStatus: 'help',
+          }),
+          displayText: '助けが必要です',
+          label: '助けが必要です',
+          type: 'postback',
+        },
+      ],
+      body: `${subjectName}さん、今日の安否確認です。LINE のボタンから「無事です」または「助けが必要です」を選択してください。`,
       deliveryType,
       recipientLineUserId,
       title: '今日の安否確認',
@@ -101,6 +111,7 @@ export const buildDeliveryPayload = ({
         ? [
             {
               label: '安否確認を開く',
+              type: 'uri',
               uri: openUrl,
             },
           ]
@@ -123,6 +134,7 @@ export const buildDeliveryPayload = ({
       ? [
           {
             label: '見守り状況を確認',
+            type: 'uri',
             uri: recordsUrl,
           },
         ]

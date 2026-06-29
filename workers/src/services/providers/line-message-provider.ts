@@ -1,5 +1,5 @@
 import type { Env } from '../../types/env';
-import type { DeliveryPayload, DeliveryProviderResult, MessageProvider } from './message-provider';
+import type { DeliveryAction, DeliveryPayload, DeliveryProviderResult, MessageProvider } from './message-provider';
 
 const LINE_PUSH_MESSAGE_URL = 'https://api.line.me/v2/bot/message/push';
 const MAX_ACTION_COUNT = 4;
@@ -27,11 +27,7 @@ const buildLineMessages = (payload: DeliveryPayload) => {
     {
       altText: truncate(buildLineTextMessage(payload), MAX_ALT_TEXT_LENGTH),
       template: {
-        actions: payload.actions.slice(0, MAX_ACTION_COUNT).map((action) => ({
-          label: truncate(action.label, MAX_BUTTON_LABEL_LENGTH),
-          type: 'uri',
-          uri: action.uri,
-        })),
+        actions: payload.actions.slice(0, MAX_ACTION_COUNT).map((action) => buildTemplateAction(action)),
         text: truncate(payload.body, MAX_BUTTON_TEXT_LENGTH),
         title: truncate(payload.title, MAX_BUTTON_TITLE_LENGTH),
         type: 'buttons',
@@ -39,6 +35,23 @@ const buildLineMessages = (payload: DeliveryPayload) => {
       type: 'template',
     },
   ];
+};
+
+const buildTemplateAction = (action: DeliveryAction) => {
+  if (action.type === 'postback') {
+    return {
+      data: action.data,
+      displayText: action.displayText,
+      label: truncate(action.label, MAX_BUTTON_LABEL_LENGTH),
+      type: 'postback',
+    };
+  }
+
+  return {
+    label: truncate(action.label, MAX_BUTTON_LABEL_LENGTH),
+    type: 'uri',
+    uri: action.uri,
+  };
 };
 
 export class LineMessageProvider implements MessageProvider {

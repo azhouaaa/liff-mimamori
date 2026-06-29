@@ -23,6 +23,15 @@ interface WorkerJobResponse {
   } | null;
 }
 
+interface NotificationPreferencesResponse {
+  data?: {
+    notifyOnSafeResponse: boolean;
+  } | null;
+  error?: {
+    message?: string;
+  } | null;
+}
+
 const SettingsPage = () => {
   const { logout, profile } = useLiffSession();
   const accountStatus = profile.loggedIn ? '連携中' : '未連携';
@@ -34,6 +43,10 @@ const SettingsPage = () => {
   } | null>(null);
   const [dailyJobMessage, setDailyJobMessage] = useState<string | null>(null);
   const [dailyJobError, setDailyJobError] = useState<string | null>(null);
+  const [notificationPreferences, setNotificationPreferences] = useState<{
+    notifyOnSafeResponse: boolean;
+  } | null>(null);
+  const [notificationPreferencesError, setNotificationPreferencesError] = useState<string | null>(null);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -45,6 +58,7 @@ const SettingsPage = () => {
       if (!profile.loggedIn) {
         if (isMounted) {
           setDeliverySummary(null);
+          setNotificationPreferences(null);
         }
         return;
       }
@@ -77,12 +91,72 @@ const SettingsPage = () => {
       }
     };
 
+    const loadNotificationPreferences = async () => {
+      if (!profile.loggedIn) {
+        return;
+      }
+
+      try {
+        const response = await fetch('/api/v1/settings/notification-preferences', {
+          credentials: 'include',
+        });
+
+        if (!response.ok) {
+          return;
+        }
+
+        const payload = (await response.json()) as NotificationPreferencesResponse;
+        if (isMounted && payload.data) {
+          setNotificationPreferences(payload.data);
+        }
+      } catch {
+        if (isMounted) {
+          setNotificationPreferences(null);
+        }
+      }
+    };
+
     void loadDeliverySummary();
+    void loadNotificationPreferences();
 
     return () => {
       isMounted = false;
     };
   }, [profile.loggedIn]);
+
+  const toggleSafeNotification = () => {
+    if (!notificationPreferences) {
+      return;
+    }
+
+    setNotificationPreferencesError(null);
+
+    startTransition(() => {
+      void (async () => {
+        try {
+          const response = await fetch('/api/v1/settings/notification-preferences', {
+            body: JSON.stringify({
+              notifyOnSafeResponse: !notificationPreferences.notifyOnSafeResponse,
+            }),
+            credentials: 'include',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            method: 'POST',
+          });
+
+          const payload = (await response.json()) as NotificationPreferencesResponse;
+          if (!response.ok || !payload.data) {
+            throw new Error(payload.error?.message ?? '設定を更新できませんでした。');
+          }
+
+          setNotificationPreferences(payload.data);
+        } catch (error) {
+          setNotificationPreferencesError(error instanceof Error ? error.message : '設定を更新できませんでした。');
+        }
+      })();
+    });
+  };
 
   const runCheckInScan = () => {
     setScanMessage(null);
@@ -173,8 +247,23 @@ const SettingsPage = () => {
           <div className="mt-4 space-y-3">
             <SettingRow
               title="通知設定"
-              description="未返信時は 30 分後に再通知し、その後も未返信なら確認者へ通知します。"
-              trailing={<span className="text-sm font-semibold text-brand-700">有効</span>}
+              description={`未返信時は 30 分後に再通知し、その後も未返信なら確認者へ通知します。無事返信の通知は現在 ${
+                notificationPreferences?.notifyOnSafeResponse ? '有効' : '無効'
+              } です。`}
+              trailing={
+                <button
+                  className={`inline-flex min-h-11 items-center justify-center rounded-full px-4 py-2 text-sm font-semibold transition ${
+                    notificationPreferences?.notifyOnSafeResponse
+                      ? 'bg-brand-600 text-white hover:bg-brand-700'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                  disabled={!profile.loggedIn || isPending}
+                  onClick={() => toggleSafeNotification()}
+                  type="button"
+                >
+                  {notificationPreferences?.notifyOnSafeResponse ? '無事通知 ON' : '無事通知 OFF'}
+                </button>
+              }
             />
             <SettingRow
               title="定期確認の既定時刻"
@@ -182,6 +271,9 @@ const SettingsPage = () => {
               trailing={<span className="text-sm font-semibold text-slate-500">20:00</span>}
             />
           </div>
+          {notificationPreferencesError ? (
+            <p className="mt-3 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{notificationPreferencesError}</p>
+          ) : null}
         </section>
 
         <section className="rounded-[32px] bg-white p-5 shadow-card">
